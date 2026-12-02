@@ -82,6 +82,7 @@ export async function generateWithFallback<T extends z.ZodType, L extends z.ZodT
   if (opts.lite && process.env.GROQ_API_KEY) steps.push({ model: m.groq, mode: "lite", req: opts.lite });
 
   let sawQuota = false;
+  let sawTimeout = false;
   for (let i = 0; i < steps.length; i++) {
     const s = steps[i];
     for (let attempt = 0; attempt < (i === 0 ? 2 : 1); attempt++) {
@@ -90,6 +91,10 @@ export async function generateWithFallback<T extends z.ZodType, L extends z.ZodT
         const note = i === 1 ? "Used lighter Gemini model (quota)" : i === 2 ? "Used Groq lite (quota): call script and objections are on demand" : undefined;
         return { data: r.data as z.infer<T> | z.infer<L>, meta: { ...r.meta, note }, degraded: s.mode === "lite" };
       } catch (e) {
+        if (e instanceof ProviderError && e.isTimeout) {
+          sawTimeout = true;
+          break; // no second try on the same slow model; go to the next step
+        }
         if (e instanceof ProviderError && e.isQuota) {
           sawQuota = true;
           if (i === 0 && attempt === 0) await sleep(Math.min((e.retryAfterSec ?? 0) * 1000 || delay, 8000));
@@ -104,5 +109,6 @@ export async function generateWithFallback<T extends z.ZodType, L extends z.ZodT
     }
   }
   if (sawQuota) throw new ProviderError("all", 429, QUOTA_MESSAGE);
+  if (sawTimeout) throw new ProviderError("all", 504, "The AI took too long. Try again (or use Fast quality).");
   throw new ProviderError("all", 500, "No provider available");
 }

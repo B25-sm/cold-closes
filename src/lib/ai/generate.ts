@@ -26,6 +26,7 @@ import {
   type OfferCheckRequest,
 } from "../schemas.ts";
 import { ProviderError } from "./errors.ts";
+import { checkOutreach } from "../eval-checks.ts";
 
 export const countWords = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 
@@ -37,6 +38,7 @@ function fixWordCounts<T extends { openers: { text: string; word_count: number }
 export async function runOutreach(req: GenerateRequest): Promise<Outreach> {
   if (req.do_not_contact) throw new ProviderError("app", 403, "This prospect is marked Do Not Contact.");
 
+  const t0 = Date.now();
   const full = {
     system: fullSystemPrompt(),
     images: req.images,
@@ -55,8 +57,42 @@ export async function runOutreach(req: GenerateRequest): Promise<Outreach> {
   let data = fixWordCounts(res.data as Outreach);
   let meta: Meta = res.meta;
 
+  // Doctrine guard: if any opener breaks a hard rule, ask the model to fix exactly those violations (once).
+  if (!res.degraded && Date.now() - t0 < 50_000) {
+    const ctx = { channel: req.channel, keywords: [], offer: req.offer, prospectText: req.prospect_text };
+    const first = checkOutreach(data, ctx);
+    if (!first.ok) {
+      try {
+        const repaired = await generateWithFallback({
+          full: {
+            system: `${CRITIC_PROMPT}
+
+# KNOWLEDGE
+${COMPACT_MD}`,
+            images: [],
+            text: `${full.text}
+
+DRAFT OUTPUT (JSON):
+${JSON.stringify(data)}
+
+RULE VIOLATIONS TO FIX (rewrite only the affected messages, keep everything else):
+- ${first.failures.join(String.fromCharCode(10) + "- ")}`,
+            schema: OutreachFull,
+          },
+        });
+        const fixed = fixWordCounts(repaired.data as Outreach);
+        if (checkOutreach(fixed, ctx).failures.length <= first.failures.length) {
+          data = fixed;
+          meta = { ...repaired.meta, note: repaired.meta.note ?? res.meta.note };
+        }
+      } catch {
+        /* keep the draft; the quality report still lists risks */
+      }
+    }
+  }
+
   // Max quality: critic pass (only when the full-mode output exists).
-  if (req.quality === "max" && !res.degraded) {
+  if (req.quality === "max" && !res.degraded && Date.now() - t0 < 60_000) {
     try {
       const critic = await generateWithFallback({
         full: {

@@ -26,6 +26,7 @@ export async function handle<S extends z.ZodType>(
   } catch (e) {
     if (e instanceof ProviderError) {
       if (e.status === 403 && e.provider === "app") return NextResponse.json({ error: e.message }, { status: 403 });
+      if (e.isTimeout) return NextResponse.json({ error: e.message }, { status: 504 });
       if (e.isQuota) return NextResponse.json({ error: QUOTA_MESSAGE, quota: true }, { status: 429 });
       if (e.status === 413) return NextResponse.json({ error: "Images too large" }, { status: 413 });
       if (e.status === 401) return NextResponse.json({ error: "AI key missing or rejected. Check server env." }, { status: 502 });

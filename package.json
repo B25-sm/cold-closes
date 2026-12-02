@@ -10,7 +10,9 @@
     "knowledge": "node scripts/build-knowledge.mjs",
     "predev": "npm run knowledge",
     "prebuild": "npm run knowledge",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "eval": "node --env-file=.env.local --experimental-strip-types --no-warnings scripts/eval.ts",
+    "test": "node --experimental-strip-types --no-warnings --test \"tests/*.test.ts\""
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -8,6 +8,9 @@ export class ProviderError extends Error {
     this.status = status;
     this.retryAfterSec = retryAfterSec;
   }
+  get isTimeout() {
+    return this.status === 504;
+  }
   /** Quota / overload: eligible for the fallback chain. */
   get isQuota() {
     return this.status === 429 || this.status === 503 || this.status === 500 && /overload|unavailable/i.test(this.message);
