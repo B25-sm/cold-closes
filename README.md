@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Cold Closer
 
-## Getting Started
+Private web app that writes cold outreach using Hormozi's and Saad Khaja's methods. You send every message yourself. No scraping, no bulk sending, no auto-dialing. See [SPEC.md](SPEC.md).
 
-First, run the development server:
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # then fill it in
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`npm run dev` / `npm run build` first run `scripts/build-knowledge.mjs`, which turns `/knowledge/*.md` into `src/lib/knowledge.generated.ts`. Edit the markdown, not the generated file.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Var | Purpose |
+|---|---|
+| `APP_PASSWORD` | The single login password |
+| `SESSION_SECRET` | 32+ random chars; signs the session cookie (`openssl rand -hex 32`) |
+| `GEMINI_API_KEY` | Free key from Google AI Studio |
+| `GROQ_API_KEY` | Optional backup, free key from console.groq.com |
+| `AI_PROVIDER`, `FALLBACK_PROVIDER` | `gemini` / `groq` |
+| `MODEL_FAST`, `MODEL_GEMINI_LITE`, `MODEL_GROQ` | Model IDs (verified against provider docs in M2/M6) |
 
-## Learn More
+Keys are read only in server route handlers. Nothing is prefixed `NEXT_PUBLIC_`.
 
-To learn more about Next.js, take a look at the following resources:
+## Deploy to Vercel (free Hobby plan)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Push this folder to a GitHub repo (`.env.local` is git-ignored).
+2. vercel.com → Add New → Project → import the repo. Framework preset: Next.js.
+3. Settings → Environment Variables: add every var above for Production.
+4. Deploy. Open the URL and log in with `APP_PASSWORD`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Vercel limits to remember: request body max 4.5 MB (the app keeps uploads under 4 MB); AI routes set `maxDuration = 120`.
 
-## Deploy on Vercel
+## Notes
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- Next.js 16 renamed `middleware.ts` to `proxy.ts`. Auth lives in `src/proxy.ts`.
+- Data lives in your browser's localStorage. Use export/import on the Pipeline page to back it up or move devices.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Daily routine
+
+Added in M6.
