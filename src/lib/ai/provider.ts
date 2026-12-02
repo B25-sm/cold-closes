@@ -89,7 +89,7 @@ export async function generateWithFallback<T extends z.ZodType, L extends z.ZodT
   let saw429 = false;
   for (let i = 0; i < steps.length; i++) {
     const s = steps[i];
-    for (let attempt = 0; attempt < (i === 0 ? 2 : 1); attempt++) {
+    for (let attempt = 0; attempt < (i === 0 || s.mode === "lite" ? 2 : 1); attempt++) {
       try {
         const r = await generateStructured({ ...s.req, model: s.model, mode: s.mode });
         const note = i === 1 ? "Used lighter Gemini model (quota)" : i === 2 ? "Used Groq lite (quota): call script and objections are on demand" : undefined;
@@ -102,7 +102,7 @@ export async function generateWithFallback<T extends z.ZodType, L extends z.ZodT
         if (e instanceof ProviderError && e.isQuota) {
           sawQuota = true;
           if (e.status === 429) saw429 = true;
-          if (i === 0 && attempt === 0) await sleep(Math.min((e.retryAfterSec ?? 0) * 1000 || delay, 8000));
+          if ((i === 0 || s.mode === "lite") && attempt === 0) await sleep(Math.min((e.retryAfterSec ?? 0) * 1000 || delay, 8000));
           continue; // retry once, then next step
         }
         if (e instanceof ProviderError && e.status === 413 && s.mode === "lite") {
