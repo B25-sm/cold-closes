@@ -6,6 +6,11 @@ const PUBLIC_PATHS = ["/login", "/api/login"];
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  // Single-user mode: NEXT_PUBLIC_AUTH_DISABLED=true turns the password gate off (remove the var to turn it back on).
+  if (process.env.NEXT_PUBLIC_AUTH_DISABLED === "true") {
+    if (pathname === "/login") return NextResponse.redirect(new URL("/", req.url));
+    return NextResponse.next();
+  }
   if (PUBLIC_PATHS.includes(pathname)) return NextResponse.next();
 
   const ok = await verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value);

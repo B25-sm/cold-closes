@@ -48,9 +48,9 @@ export function Header() {
             </span>
           )}
           <span>Generations today: {gens}</span>
-          <button onClick={logout} className="rounded-md px-2 py-2 underline">
+          {process.env.NEXT_PUBLIC_AUTH_DISABLED !== "true" && <button onClick={logout} className="rounded-md px-2 py-2 underline">
             Log out
-          </button>
+          </button>}
         </div>
       </div>
     </header>
