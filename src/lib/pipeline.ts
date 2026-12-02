@@ -314,3 +314,16 @@ export function summarizeSnapshot(r: Outreach): string {
     `Free value chosen: ${r.angle.big_fast_value}`,
   ].join("\n");
 }
+
+// ---------- Do Not Contact guard ----------
+/** Returns the DNC prospect that matches this input (by phone digits or business name), if any. */
+export function findBlocked(prospects: Prospect[], inputText: string, businessName?: string): Prospect | undefined {
+  const digits = inputText.replace(/\D/g, "");
+  const lower = `${inputText} ${businessName ?? ""}`.toLowerCase();
+  return prospects.find((p) => {
+    if (!isBlocked(p)) return false;
+    if (p.phone && digits.includes(p.phone.slice(-10))) return true;
+    const n = p.name.trim().toLowerCase();
+    return n.length >= 4 && n !== "unnamed prospect" && lower.includes(n);
+  });
+}

@@ -19,7 +19,7 @@ import {
   useOffer,
   useProspects,
 } from "@/lib/storage";
-import { newProspect, relevantWinners } from "@/lib/pipeline";
+import { findBlocked, newProspect, relevantWinners } from "@/lib/pipeline";
 import { CHANNELS, GOALS, GOAL_LABELS, type GenerateRequest, type Outreach } from "@/lib/schemas";
 
 const LANGS = ["English", "Hinglish", "Hindi", "Other", "Match prospect"] as const;
@@ -45,6 +45,8 @@ export default function NewProspectPage() {
     setError("");
     if (missing.length) return setError(`Finish your offer first: ${missing.join(", ")}.`);
     if (text.trim().length < 20 && !prepared?.images.length) return setError("Add at least one screenshot or paste some bio/captions.");
+    const hit = findBlocked(prospects, text);
+    if (hit) return setError(`${hit.name} is marked Do Not Contact. Not generating.`);
     setBusy(true);
     try {
       const body: GenerateRequest = {
@@ -59,6 +61,8 @@ export default function NewProspectPage() {
         lite_image: prepared?.liteImage,
       };
       const result = await postJson<Outreach>("/api/generate", body);
+      const hit2 = findBlocked(prospects, text, result.snapshot.business_name);
+      if (hit2) throw new Error(`${hit2.name} is marked Do Not Contact. Result discarded.`);
       const p = newProspect({ result, input_text: text, channel, language, goal });
       upsertProspect(p); // auto-save to the pipeline
       addGenerations(quality === "max" ? 2 : 1);
