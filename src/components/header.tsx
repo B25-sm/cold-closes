@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useGenerationsToday, useLastProvider } from "@/lib/storage";
 
 const NAV = [
   { href: "/", label: "New" },
@@ -13,6 +14,8 @@ const NAV = [
 export function Header() {
   const pathname = usePathname();
   const router = useRouter();
+  const gens = useGenerationsToday();
+  const last = useLastProvider();
   if (pathname === "/login") return null;
 
   async function logout() {
@@ -38,8 +41,12 @@ export function Header() {
           ))}
         </nav>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          {/* Wired up in later milestones: generations counter + provider badge */}
-          <span id="gen-counter">Generations today: 0</span>
+          {last.provider && (
+            <span className="rounded-full border px-2 py-0.5" title={last.model}>
+              {last.provider}
+            </span>
+          )}
+          <span>Generations today: {gens}</span>
           <button onClick={logout} className="rounded-md px-2 py-2 underline">
             Log out
           </button>
