@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Section, selectClass } from "@/components/bits";
+import { ImagePicker } from "@/components/image-picker";
+import type { PreparedImages } from "@/lib/images";
 import { ProspectView } from "@/components/prospect-view";
 import {
   addGenerations,
@@ -33,6 +35,7 @@ export default function NewProspectPage() {
   const [quality, setQuality] = useState<"fast" | "max">("fast");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [prepared, setPrepared] = useState<PreparedImages | null>(null);
   const [currentId, setCurrentId] = useState<string | null>(null);
 
   const missing = offerMissing(offer);
@@ -41,10 +44,10 @@ export default function NewProspectPage() {
   async function generate() {
     setError("");
     if (missing.length) return setError(`Finish your offer first: ${missing.join(", ")}.`);
-    if (text.trim().length < 20) return setError("Paste a bio, captions or notes (at least a few lines).");
+    if (text.trim().length < 20 && !prepared?.images.length) return setError("Add at least one screenshot or paste some bio/captions.");
     setBusy(true);
     try {
-      const body: Omit<GenerateRequest, "images" | "lite_image"> = {
+      const body: GenerateRequest = {
         offer,
         prospect_text: text,
         channel,
@@ -52,6 +55,8 @@ export default function NewProspectPage() {
         goal,
         quality,
         winners: relevantWinners(prospects, channel),
+        images: prepared?.images ?? [],
+        lite_image: prepared?.liteImage,
       };
       const result = await postJson<Outreach>("/api/generate", body);
       const p = newProspect({ result, input_text: text, channel, language, goal });
@@ -76,6 +81,7 @@ export default function NewProspectPage() {
       )}
 
       <Section title="What do you know about them?">
+        <ImagePicker onChange={setPrepared} />
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="txt">Bio, captions, reviews, notes</Label>
           <Textarea id="txt" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste public info only…" className="text-base" />
