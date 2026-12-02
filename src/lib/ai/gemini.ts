@@ -3,10 +3,20 @@ import { z } from "zod";
 import { ProviderError } from "./errors.ts";
 import type { ImagePart } from "../schemas.ts";
 
-export function toJsonSchema(schema: z.ZodType): Record<string, unknown> {
+export function toJsonSchema(schema: z.ZodType, opts: { stripDescriptions?: boolean } = {}): Record<string, unknown> {
   const js = z.toJSONSchema(schema, { target: "draft-7", io: "output" }) as Record<string, unknown>;
   delete js.$schema;
+  if (opts.stripDescriptions) stripKey(js, "description");
   return js;
+}
+
+function stripKey(node: unknown, key: string) {
+  if (Array.isArray(node)) return node.forEach((n) => stripKey(n, key));
+  if (node && typeof node === "object") {
+    const o = node as Record<string, unknown>;
+    if (typeof o[key] === "string") delete o[key]; // keep a property literally named "description"
+    Object.values(o).forEach((v) => stripKey(v, key));
+  }
 }
 
 function thinkingLevel(): ThinkingLevel {

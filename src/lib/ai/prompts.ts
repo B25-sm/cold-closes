@@ -18,8 +18,10 @@ export function fullSystemPrompt(): string {
   return `${MASTER_PROMPT}\n\n${RUBRIC}\n\n${EXTRA_RULES}\n\n# KNOWLEDGE\n${FULL_KNOWLEDGE}`;
 }
 
+const LITE_RULES = `Hard rules: each opener ends with exactly one question mark; no URLs, prices or currency; max 1 emoji; no banned phrases (also none in follow-ups); first sentence references a specific visible detail about THEM; never state numbers, results, clients or mutual contacts unless in the offer profile or input; word_count = true word count. Length: WhatsApp/Instagram 55-80 words (never under 45 or over 90); email 70-110 words, subject 6 words max; LinkedIn 150-250 characters. Exactly 3 openers with different strategies, 3 follow-ups (increasing day_offset, each NEW value), 2-4 pain hypotheses, 1-3 hooks. Skip call_script and objections.`;
+
 export function liteSystemPrompt(): string {
-  return `${MASTER_PROMPT}\n\n${EXTRA_RULES}\nSkip call_script and objections.\n\n# KNOWLEDGE\n${COMPACT_MD}`;
+  return `${MASTER_PROMPT}\n\n${LITE_RULES}\n\n# KNOWLEDGE\n${COMPACT_MD}`;
 }
 
 export const CRITIC_PROMPT = `You are the Cold Closer critic. You receive a draft JSON output, the offer profile and the prospect input. Score every opener, follow-up and the reactivation against the rubric, and REWRITE anything scoring below 8 (fix word limits, the single closing question, banned phrases, invented facts, missing visible-detail first line). Keep the schema identical. Fill quality.scores with your honest post-rewrite scores and quality.notes with what you changed. Return only valid JSON.\n\n${RUBRIC}`;
@@ -30,6 +32,18 @@ export const OFFER_PROMPT = `You are an offer strategist trained on Hormozi's Va
 
 export function offerJson(offer: OfferProfile): string {
   return JSON.stringify(offer);
+}
+
+/** Smaller offer JSON for the Groq lite request: drops empty fields and fields not needed for a first message. */
+export function liteOfferJson(offer: OfferProfile): string {
+  const drop = new Set(["price_range", "calendar_link", "saad_vp", "hormozi_vp", "languages", "icp_size"]);
+  const o: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(offer)) {
+    if (drop.has(k)) continue;
+    if (Array.isArray(v) ? v.length === 0 : !String(v).trim()) continue;
+    o[k] = typeof v === "string" ? v.slice(0, 400) : v;
+  }
+  return JSON.stringify(o);
 }
 
 export function languageInstruction(language: string): string {
@@ -58,7 +72,7 @@ export function buildOutreachText(
     direct_offer: "Direct offer (still no price or link in the first message)",
   } as const;
   return [
-    `OFFER PROFILE (JSON; the ONLY source of proof):\n${offerJson(req.offer)}`,
+    `OFFER PROFILE (JSON; the ONLY source of proof):\n${opts.lite ? liteOfferJson(req.offer) : offerJson(req.offer)}`,
     `PROSPECT INPUT (text from bio/captions/notes; images, if any, were sent first):\n${text || "(none, rely on the images)"}`,
     `SETTINGS:\nChannel: ${req.channel}\nGoal: ${goalMap[req.goal]}\n${languageInstruction(req.language)}`,
     winners,

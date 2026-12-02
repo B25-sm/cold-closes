@@ -34,7 +34,7 @@ export async function groqGenerate(args: {
   const sim = process.env.AI_SIMULATE_429 ?? "";
   if (sim.split(",").includes("groq")) throw new ProviderError("groq", 429, "simulated 429", 1);
 
-  const jsonSchema = toJsonSchema(args.schema);
+  const jsonSchema = toJsonSchema(args.schema, { stripDescriptions: true });
   const schemaJson = JSON.stringify(jsonSchema);
   const images = args.images.slice(0, 1);
   const est = estimateGroqTokens({ system: args.system, text: args.text, schemaJson, images: images.length });

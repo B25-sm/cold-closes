@@ -20,3 +20,4 @@ export class ProviderError extends Error {
 export class ValidationFailure extends Error {}
 
 export const QUOTA_MESSAGE = "Free quota reached — try again later.";
+export const BUSY_MESSAGE = "The AI is overloaded right now. Try again in a minute.";

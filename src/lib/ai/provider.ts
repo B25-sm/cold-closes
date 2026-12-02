@@ -1,8 +1,11 @@
 import { z } from "zod";
-import { ProviderError, QUOTA_MESSAGE, ValidationFailure } from "./errors.ts";
+import { BUSY_MESSAGE, ProviderError, QUOTA_MESSAGE, ValidationFailure } from "./errors.ts";
 import { geminiGenerate } from "./gemini.ts";
 import { groqGenerate } from "./groq.ts";
 import type { ImagePart, Meta } from "../schemas.ts";
+
+/** Swappable for tests (mock adapters); production uses the real ones. */
+export const adapters = { gemini: geminiGenerate, groq: groqGenerate };
 
 export interface GenArgs<T extends z.ZodType> {
   system: string;
@@ -34,7 +37,7 @@ function parseJson(raw: string): unknown {
  * Validates with zod and retries ONCE on invalid JSON / schema failure.
  */
 export async function generateStructured<T extends z.ZodType>(args: GenArgs<T>): Promise<GenResult<z.infer<T>>> {
-  const adapter = args.mode === "lite" ? groqGenerate : geminiGenerate;
+  const adapter = args.mode === "lite" ? adapters.groq : adapters.gemini;
   const provider = args.mode === "lite" ? "groq" : "gemini";
   let lastErr = "";
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -83,6 +86,7 @@ export async function generateWithFallback<T extends z.ZodType, L extends z.ZodT
 
   let sawQuota = false;
   let sawTimeout = false;
+  let saw429 = false;
   for (let i = 0; i < steps.length; i++) {
     const s = steps[i];
     for (let attempt = 0; attempt < (i === 0 ? 2 : 1); attempt++) {
@@ -97,6 +101,7 @@ export async function generateWithFallback<T extends z.ZodType, L extends z.ZodT
         }
         if (e instanceof ProviderError && e.isQuota) {
           sawQuota = true;
+          if (e.status === 429) saw429 = true;
           if (i === 0 && attempt === 0) await sleep(Math.min((e.retryAfterSec ?? 0) * 1000 || delay, 8000));
           continue; // retry once, then next step
         }
@@ -108,7 +113,7 @@ export async function generateWithFallback<T extends z.ZodType, L extends z.ZodT
       }
     }
   }
-  if (sawQuota) throw new ProviderError("all", 429, QUOTA_MESSAGE);
+  if (sawQuota) throw new ProviderError("all", 429, saw429 ? QUOTA_MESSAGE : BUSY_MESSAGE);
   if (sawTimeout) throw new ProviderError("all", 504, "The AI took too long. Try again (or use Fast quality).");
   throw new ProviderError("all", 500, "No provider available");
 }
