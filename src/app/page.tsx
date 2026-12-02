@@ -5,9 +5,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Section, selectClass } from "@/components/bits";
-import { ImagePicker } from "@/components/image-picker";
+import { Composer } from "@/components/image-picker";
 import type { PreparedImages } from "@/lib/images";
 import { ProspectView } from "@/components/prospect-view";
 import {
@@ -85,11 +84,7 @@ export default function NewProspectPage() {
       )}
 
       <Section title="What do you know about them?">
-        <ImagePicker onChange={setPrepared} />
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="txt">Bio, captions, reviews, notes</Label>
-          <Textarea id="txt" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste public info only…" className="text-base" />
-        </div>
+        <Composer text={text} onText={setText} onChange={setPrepared} />
       </Section>
 
       <Section title="Settings">
