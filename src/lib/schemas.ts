@@ -278,3 +278,61 @@ export type ReplyRequest = z.infer<typeof ReplyRequest>;
 
 export const OfferCheckRequest = z.object({ offer: OfferProfile });
 export type OfferCheckRequest = z.infer<typeof OfferCheckRequest>;
+
+// ---------- Live call assist + practice ----------
+const Turn = z.object({ who: z.enum(["them", "me"]), text: z.string().max(1200) });
+export type Turn = z.infer<typeof Turn>;
+
+export const CallAssistRequest = z.object({
+  offer: OfferProfile,
+  context: z.string().max(4000), // prospect snapshot or free text
+  transcript: z.array(Turn).min(1).max(40),
+  language: z.string().max(100).default("English"),
+}).refine((r) => r.transcript[r.transcript.length - 1].who === "them", { message: "Last turn must be from the prospect" });
+export type CallAssistRequest = z.infer<typeof CallAssistRequest>;
+
+export const CallAssist = z.object({
+  stage: z.string().describe("Where the call is in Saad's flow / CLOSER: Open, Good-time check, Value prop + intent, BANT, Objection, Book the meeting, Close"),
+  what_they_mean: z.string().describe("One short sentence"),
+  next_line: CallLine.describe("What I say next: max 2 sentences, ends with ONE question"),
+  backup_line: CallLine.describe("Alternative if the first line doesn't land"),
+  objection_type: z.enum(OBJECTION_TYPES).optional(),
+  method_step: z.string().optional().describe("Which step of agree / ask why / discover all / isolate / realign-or-educate"),
+  tag: z.enum(["hot", "warm", "nurture", "disqualify"]).optional(),
+  watch_out: z.string().describe("One short caution, e.g. 'do not pitch yet'"),
+  stop_call: z.boolean().describe("true if they asked to stop / not be called again / angry: then next_line is a polite goodbye with no question"),
+});
+export type CallAssist = z.infer<typeof CallAssist>;
+
+export const DIFFICULTIES = ["friendly", "busy", "skeptical", "tough"] as const;
+
+export const PracticeRequest = z.object({
+  action: z.enum(["turn", "score"]),
+  offer: OfferProfile,
+  persona: z.string().max(1500),
+  difficulty: z.enum(DIFFICULTIES),
+  transcript: z.array(Turn.extend({ who: z.enum(["them", "me"]) })).min(1).max(60),
+  language: z.string().max(100).default("English"),
+});
+export type PracticeRequest = z.infer<typeof PracticeRequest>;
+
+export const PracticeTurn = z.object({
+  prospect_line: z.string().describe("What the prospect says next, in character, 1-3 short sentences, realistic phone speech"),
+  mood: z.string().describe("One or two words, e.g. 'impatient', 'curious'"),
+  hint: z.string().describe("Private coach whisper for the seller about what to do next (Saad/Hormozi method), one sentence"),
+});
+
+export const PracticeScore = z.object({
+  scores: z.object({
+    opening: Score,
+    discovery_questions: Score,
+    objection_handling: Score,
+    tonality_and_brevity: Score,
+    booking_the_next_step: Score,
+  }),
+  overall: Score,
+  strengths: z.array(z.string()).max(4),
+  fixes: z.array(z.object({ your_line: z.string(), better_line: z.string(), why: z.string() })).max(4),
+  verdict: z.string(),
+});
+export type PracticeScore = z.infer<typeof PracticeScore>;

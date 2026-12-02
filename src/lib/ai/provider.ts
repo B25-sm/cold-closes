@@ -75,6 +75,8 @@ export async function generateWithFallback<T extends z.ZodType, L extends z.ZodT
   full: FallbackReq<T>;
   lite?: FallbackReq<L>;
   retryDelayMs?: number;
+  /** "speed": live-call order (light Gemini first, then Groq, then the main model) instead of quality order. */
+  order?: "speed";
 }): Promise<GenResult<z.infer<T> | z.infer<L>> & { degraded: boolean }> {
   const m = models();
   const delay = opts.retryDelayMs ?? 1500;
@@ -83,6 +85,11 @@ export async function generateWithFallback<T extends z.ZodType, L extends z.ZodT
     { model: m.geminiLite, mode: "full", req: opts.full },
   ];
   if (opts.lite && process.env.GROQ_API_KEY) steps.push({ model: m.groq, mode: "lite", req: opts.lite });
+  if (opts.order === "speed") {
+    const [mainStep, liteStep, ...rest] = steps;
+    steps.length = 0;
+    steps.push(liteStep, ...rest, mainStep);
+  }
 
   let sawQuota = false;
   let sawTimeout = false;
@@ -92,7 +99,13 @@ export async function generateWithFallback<T extends z.ZodType, L extends z.ZodT
     for (let attempt = 0; attempt < (i === 0 || s.mode === "lite" ? 2 : 1); attempt++) {
       try {
         const r = await generateStructured({ ...s.req, model: s.model, mode: s.mode });
-        const note = i === 1 ? "Used lighter Gemini model (quota)" : i === 2 ? "Used Groq lite (quota): call script and objections are on demand" : undefined;
+        const speed = opts.order === "speed";
+        const note =
+          s.mode === "lite"
+            ? "Used Groq lite (fallback)"
+            : !speed && i === 1
+              ? "Used lighter Gemini model (quota)"
+              : undefined;
         return { data: r.data as z.infer<T> | z.infer<L>, meta: { ...r.meta, note }, degraded: s.mode === "lite" };
       } catch (e) {
         if (e instanceof ProviderError && e.isTimeout) {

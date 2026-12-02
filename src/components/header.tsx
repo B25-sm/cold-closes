@@ -7,6 +7,7 @@ import { useGenerationsToday, useLastProvider } from "@/lib/storage";
 const NAV = [
   { href: "/", label: "New" },
   { href: "/pipeline", label: "Pipeline" },
+  { href: "/call", label: "Call" },
   { href: "/stats", label: "Stats" },
   { href: "/offer", label: "Offer" },
 ];
@@ -26,13 +27,13 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
-      <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-4 py-2">
-        <nav className="flex gap-1">
+      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-2">
+        <nav className="flex gap-0.5">
           {NAV.map((n) => (
             <Link
               key={n.href}
               href={n.href}
-              className={`rounded-md px-3 py-2 text-sm font-medium ${
+              className={`rounded-md px-2.5 py-2 text-sm font-medium ${
                 pathname === n.href ? "bg-muted" : "text-muted-foreground"
               }`}
             >
@@ -40,7 +41,7 @@ export function Header() {
             </Link>
           ))}
         </nav>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex w-full items-center justify-end gap-2 text-xs text-muted-foreground sm:w-auto">
           {last.provider && (
             <span className="rounded-full border px-2 py-0.5" title={last.model}>
               {last.provider}

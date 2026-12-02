@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -201,6 +202,12 @@ export function ProspectView({ prospectId }: { prospectId: string }) {
             <SentControls p={p} kind="reactivation" label="Reactivation" text={r.reactivation} followUpId="react" />
           </Section>
         </>
+      )}
+
+      {!blocked && (
+        <Link href={`/call?prospect=${p.id}`} className="flex h-12 items-center justify-center rounded-lg border-2 border-primary text-base font-medium">
+          Start a live call with this prospect
+        </Link>
       )}
 
       <Section title="Call script" right={r.call_script ? undefined : <Button className="h-10" disabled={busy !== "" || blocked} onClick={() => extra("call_script")}>{busy === "call_script" ? "Generating…" : "Generate"}</Button>}>

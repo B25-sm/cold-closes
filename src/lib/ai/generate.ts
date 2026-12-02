@@ -160,3 +160,47 @@ export async function runOfferCheck(req: OfferCheckRequest) {
 }
 
 export { generateStructured, models };
+
+// ---------- Live call assist + practice ----------
+import {
+  CallAssist,
+  PracticeScore,
+  PracticeTurn,
+  type CallAssistRequest,
+  type PracticeRequest,
+} from "../schemas.ts";
+import { CALL_ASSIST_PROMPT, PRACTICE_PROMPT, PRACTICE_SCORE_PROMPT, transcriptText } from "./prompts.ts";
+import { FULL_KNOWLEDGE } from "../knowledge.generated.ts";
+
+const OPT_OUT_RE = /\b(stop (calling|messaging|contacting)|don'?t (call|message|contact|ring) me|do not (call|contact)|remove (me|my number)|take me off|never call|leave me alone|not interested,? (stop|don'?t)|unsubscribe)\b/i;
+
+export async function runCallAssist(req: CallAssistRequest) {
+  const lastThem = req.transcript[req.transcript.length - 1].text;
+  const text = `OFFER PROFILE (JSON; only source of proof):\n${offerJson(req.offer)}\n\nPROSPECT CONTEXT:\n${req.context || "(none, cold call)"}\n\nCALL SO FAR (last line is what they just said):\n${transcriptText(req.transcript, { me: "ME", them: "PROSPECT" })}\n\n${languageInstruction(req.language)} Keep it spoken and short.`;
+  const res = await generateWithFallback({
+    order: "speed",
+    full: { system: `${CALL_ASSIST_PROMPT}\n\n# KNOWLEDGE\n${FULL_KNOWLEDGE}`, images: [], text, schema: CallAssist },
+    lite: { system: `${CALL_ASSIST_PROMPT}\n\n# KNOWLEDGE\n${COMPACT_MD}`, images: [], text: text.slice(-5000), schema: CallAssist },
+  });
+  const data = res.data as z.infer<typeof CallAssist>;
+  // Safety net: an explicit opt-out always ends the call, whatever the model says.
+  if (OPT_OUT_RE.test(lastThem)) data.stop_call = true;
+  return { ...data, meta: res.meta };
+}
+
+export async function runPractice(req: PracticeRequest) {
+  const head = `SELLER'S OFFER (for context):\n${offerJson(req.offer)}\n\nPROSPECT PERSONA: ${req.persona}\nDIFFICULTY: ${req.difficulty}\n${languageInstruction(req.language)}\n\nCALL TRANSCRIPT SO FAR:\n${transcriptText(req.transcript, { me: "SELLER", them: "PROSPECT" })}`;
+  if (req.action === "score") {
+    const res = await generateWithFallback({
+      full: { system: `${PRACTICE_SCORE_PROMPT}\n\n# KNOWLEDGE\n${FULL_KNOWLEDGE}`, images: [], text: head, schema: PracticeScore },
+      lite: { system: `${PRACTICE_SCORE_PROMPT}\n\n# KNOWLEDGE\n${COMPACT_MD}`, images: [], text: head.slice(-5000), schema: PracticeScore },
+    });
+    return { action: "score" as const, ...(res.data as z.infer<typeof PracticeScore>), meta: res.meta };
+  }
+  const res = await generateWithFallback({
+    order: "speed",
+    full: { system: `${PRACTICE_PROMPT}\n\n# KNOWLEDGE\n${FULL_KNOWLEDGE}`, images: [], text: `${head}\n\nWrite the prospect's next line.`, schema: PracticeTurn },
+    lite: { system: `${PRACTICE_PROMPT}\n\n# KNOWLEDGE\n${COMPACT_MD}`, images: [], text: `${head.slice(-5000)}\n\nWrite the prospect's next line.`, schema: PracticeTurn },
+  });
+  return { action: "turn" as const, ...(res.data as z.infer<typeof PracticeTurn>), meta: res.meta };
+}

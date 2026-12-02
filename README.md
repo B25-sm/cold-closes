@@ -54,10 +54,16 @@ Target: the Rule of 100. 100 outreach attempts a day, 100 days in a row, then st
 
 Calls: you place them yourself, a few a day. In India, TRAI limits telemarketing from regular 10-digit numbers, so keep calls personal and low-volume and stop the moment someone asks. Use the call script on the prospect page (tonality cue on every line), and track dials → connects → meetings → shows → closes.
 
+## Call tab: live assist and practice
+
+- **Live assist** (`/call`, or "Start a live call with this prospect" on a prospect page): put the call on speaker, tap *Dictate* (browser speech recognition, nothing is recorded) or type what they just said, and get your next line in about 2 seconds: max 2 sentences, one closing question, a tonality cue, a backup line, what they mean, a "watch out", the objection type and method step, and a hot/warm/nurture tag. Tap *I said this* so it tracks the conversation. "Stop calling me" forces a polite goodbye and marks the prospect Do Not Contact.
+- **Practice**: the AI plays a prospect (friendly / busy / skeptical / tough, optionally modelled on a real prospect from your pipeline). You open the call, it answers in character with a private coach hint after each turn, and *End & score* grades you on opening, discovery, objection handling, tonality and booking the next step, with your own lines rewritten better.
+- Live turns try the light Gemini model first (fast), then Groq, then the main model.
+
 ## Testing
 
 ```bash
-npm test                          # 30 unit tests: schemas/doctrine checks, pipeline, learning loop, fallback chain, Groq limits (all mocked, no quota used)
+npm test                          # 35 unit tests: schemas/doctrine checks, pipeline, learning loop, fallback chain, Groq limits (all mocked, no quota used)
 npm run eval -- --limit 2         # live Gemini on 2 of the 5 fixtures; results cached in .eval-cache/ (add --fresh to re-run)
 npm run eval                      # all 5 fixtures
 node --env-file=.env.local --experimental-strip-types --no-warnings scripts/tokens.ts   # Groq lite token estimate
