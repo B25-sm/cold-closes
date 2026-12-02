@@ -21,7 +21,7 @@ export interface CheckResult {
 }
 
 const URL_RE = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|in|io|co|app|me|ly|net|org)\b(\/|\b))/i;
-const PRICE_RE = /(₹|\$|€|£|\brs\.?\s?\d|\binr\b|\busd\b|\d\s?(k|lakh|lakhs|crore)\b\s?(per|\/|a)\s?(month|mo)|\bprice\b|\bpricing\b)/i;
+const PRICE_RE = /(₹|\$|€|£|\brs\.?\s?\d|\binr\b|\busd\b|\d\s?(k|lakh|lakhs|crore)\b\s?(per|\/|a)\s?(month|mo)|\bpricing\b|\b(our|my|the) price\b|\bwe charge\b|\bstarts? at\b)/i;
 const EMOJI_RE = /\p{Extended_Pictographic}/gu;
 
 function firstSentence(text: string): string {
@@ -74,8 +74,14 @@ export function checkOpener(
   }
 
   // Proof: any number must come from the offer profile or the prospect's own input.
-  const allowed = new Set(numbersIn(JSON.stringify(ctx.offer) + " " + ctx.prospectText));
-  for (const n of numbersIn(t)) if (!allowed.has(n)) f.push(`number "${n}" not in offer profile or input (invented proof?)`);
+  const norm = (n: string) => n.replace(/,/g, "");
+  const allowed = new Set(numbersIn(JSON.stringify(ctx.offer) + " " + ctx.prospectText).map(norm));
+  // "4.1k" is a fair rewording of "4,100": accept k-suffixed numbers whose thousands value is allowed.
+  const okNum = (n: string, k: boolean) => allowed.has(norm(n)) || (k && allowed.has(String(Math.round(parseFloat(norm(n)) * 1000))));
+  for (const m of t.matchAll(/(\d[\d,.]*\d|\d)(\s?[kK]\b)?/g)) {
+    const n = m[1].replace(/[,.]$/, "");
+    if (!okNum(n, Boolean(m[2]))) f.push(`number "${n}" not in offer profile or input (invented proof?)`);
+  }
   if (/\bmutual (friend|connection)s?\b|\bwe (have )?worked with\b|\bour clients\b/i.test(t) && !/our clients/i.test(JSON.stringify(ctx.offer))) {
     f.push("claims a relationship/client base not in the offer profile");
   }

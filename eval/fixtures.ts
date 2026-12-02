@@ -69,7 +69,7 @@ Owner replies to reviews: rarely.`,
     title: "Clothing brand, Instagram",
     channel: "Instagram DM",
     language: "English",
-    keywords: ["Threadbare", "Threadline", "linen", "Kolkata", "sale", "drop", "handloom", "Reel", "reels"],
+    keywords: ["Threadbare", "Threadline", "linen", "Kolkata", "sale", "drop", "handloom", "Reel", "reels", "Shyamal", "weav", "loom", "monsoon", "4,100"],
     text: `Instagram profile: @threadline.kolkata
 Name: Threadline | Handloom Linen Wear
 Bio: Handloom linen shirts and kurtas, made in Kolkata. New drop every month. Free shipping above Rs 1999. DM to order.

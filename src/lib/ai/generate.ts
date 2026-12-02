@@ -57,36 +57,28 @@ export async function runOutreach(req: GenerateRequest): Promise<Outreach> {
   let data = fixWordCounts(res.data as Outreach);
   let meta: Meta = res.meta;
 
-  // Doctrine guard: if any opener breaks a hard rule, ask the model to fix exactly those violations (once).
-  if (!res.degraded && Date.now() - t0 < 50_000) {
+  // Doctrine guard: if any opener breaks a hard rule, ask the model to fix exactly those violations (up to 2 rounds, time permitting).
+  if (!res.degraded) {
     const ctx = { channel: req.channel, keywords: [], offer: req.offer, prospectText: req.prospect_text };
-    const first = checkOutreach(data, ctx);
-    if (!first.ok) {
+    for (let round = 0; round < 2 && Date.now() - t0 < 55_000; round++) {
+      const current = checkOutreach(data, ctx);
+      if (current.ok) break;
       try {
         const repaired = await generateWithFallback({
           full: {
-            system: `${CRITIC_PROMPT}
-
-# KNOWLEDGE
-${COMPACT_MD}`,
+            system: `${CRITIC_PROMPT}\n\n# KNOWLEDGE\n${COMPACT_MD}`,
             images: [],
-            text: `${full.text}
-
-DRAFT OUTPUT (JSON):
-${JSON.stringify(data)}
-
-RULE VIOLATIONS TO FIX (rewrite only the affected messages, keep everything else):
-- ${first.failures.join(String.fromCharCode(10) + "- ")}`,
+            text: `${full.text}\n\nDRAFT OUTPUT (JSON):\n${JSON.stringify(data)}\n\nRULE VIOLATIONS TO FIX (rewrite only the affected messages, keep everything else; respect the word ranges exactly):\n- ${current.failures.join("\n- ")}`,
             schema: OutreachFull,
           },
         });
         const fixed = fixWordCounts(repaired.data as Outreach);
-        if (checkOutreach(fixed, ctx).failures.length <= first.failures.length) {
+        if (checkOutreach(fixed, ctx).failures.length <= current.failures.length) {
           data = fixed;
           meta = { ...repaired.meta, note: repaired.meta.note ?? res.meta.note };
-        }
+        } else break;
       } catch {
-        /* keep the draft; the quality report still lists risks */
+        break; // keep the draft; the quality report still lists risks
       }
     }
   }
