@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CopyButton, Section, selectClass } from "@/components/bits";
-import { deleteProspect, exportAll, importAll, updateProspect, useProspects } from "@/lib/storage";
+import { deleteProspect, exportAll, importAll, updateProspect, useNow, useProspects } from "@/lib/storage";
 import { STAGES, dueToday, markSent, setStage, type Stage } from "@/lib/pipeline";
 
 export default function PipelinePage() {
@@ -16,7 +16,8 @@ export default function PipelinePage() {
   const [msg, setMsg] = useState("");
   const file = useRef<HTMLInputElement>(null);
 
-  const due = useMemo(() => dueToday(prospects), [prospects]);
+  const now = useNow();
+  const due = useMemo(() => (now ? dueToday(prospects, now) : []), [prospects, now]);
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
     return prospects.filter(

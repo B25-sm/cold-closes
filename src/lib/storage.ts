@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { emptyOffer, type OfferProfile } from "./schemas";
 import { dateKey, type Prospect } from "./pipeline";
 
@@ -94,9 +94,17 @@ export const useSettings = () => useKey(K.settings, DEFAULT_SETTINGS);
 export const saveSettings = (s: { target: number }) => writeKey(K.settings, s);
 
 // ---- usage counter + last provider ----
+/** null during prerender/hydration, then the current Date (avoids server/client clock mismatches). */
+export function useNow(): Date | null {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => setNow(new Date()), []);
+  return now;
+}
+
 export function useGenerationsToday(): number {
   const u = useKey(K.usage, DEFAULT_USAGE);
-  return u.date === dateKey(new Date()) ? u.count : 0;
+  const now = useNow();
+  return now && u.date === dateKey(now) ? u.count : 0;
 }
 export function addGenerations(n: number) {
   const today = dateKey(new Date());
