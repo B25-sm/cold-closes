@@ -19,6 +19,8 @@ npm run dev                  # http://localhost:3000
 | `APP_PASSWORD` | The single login password |
 | `SESSION_SECRET` | 32+ random chars; signs the session cookie (`openssl rand -hex 32`) |
 | `GEMINI_API_KEY` | Free key from Google AI Studio |
+| `BLOB_READ_WRITE_TOKEN` | Vercel Blob (private store) token; saves your offer and prospects on the server so every browser sees them |
+| `NEXT_PUBLIC_AUTH_DISABLED` | `true` = no login (single-user mode) |
 | `GROQ_API_KEY` | Optional backup, free key from console.groq.com |
 | `AI_PROVIDER`, `FALLBACK_PROVIDER` | `gemini` / `groq` |
 | `MODEL_FAST`, `MODEL_GEMINI_LITE`, `MODEL_GROQ` | Model IDs, verified against the provider docs. If `gemini-3.8-flash` keeps returning 503 (high demand), set `MODEL_FAST=gemini-3.6-flash` |
@@ -37,7 +39,10 @@ Vercel limits to remember: request body max 4.5 MB (the app keeps uploads under 
 ## Notes
 
 - Next.js 16 renamed `middleware.ts` to `proxy.ts`. Auth lives in `src/proxy.ts`.
-- Data lives in your browser's localStorage. Use export/import on the Pipeline page to back it up or move devices.
+- Data is saved to a private Vercel Blob file (one JSON document) and mirrored in localStorage. The header shows Saved / Saving / Offline. Edits made offline are kept and sent when you reconnect; devices are merged by prospect id (the busier copy wins, Do Not Contact always wins, deletes stick).
+- Production and local dev use different blob files. Sync caps at about 4.2 MB (Vercel body limit); the header says 'Too big to sync' if you hit it, so export and clean up.
+- With the login off, anyone who has the URL can read and overwrite the saved data. Turn auth back on (remove `NEXT_PUBLIC_AUTH_DISABLED`, set `APP_PASSWORD`) if you share the link.
+- Export/import on the Pipeline page still works as a manual backup.
 
 ## Daily routine
 
