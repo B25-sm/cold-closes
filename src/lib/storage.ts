@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { emptyOffer, type OfferProfile } from "./schemas";
 import { dateKey, type Prospect } from "./pipeline";
+import type { SyncDoc } from "./sync-merge";
 
 // ---- tiny localStorage store with useSyncExternalStore ----
 const listeners = new Map<string, Set<() => void>>();
@@ -21,9 +22,13 @@ function read<T>(key: string, initial: T): T {
   return value;
 }
 
+let applyingRemote = false;
+
 export function writeKey<T>(key: string, value: T) {
   window.localStorage.setItem(key, JSON.stringify(value));
   listeners.get(key)?.forEach((l) => l());
+  // Offer, prospects, settings and tombstones are synced to the server; tell the sync engine something changed.
+  if (!applyingRemote && SYNCED_KEYS.has(key)) window.dispatchEvent(new Event("cc:dirty"));
 }
 
 function useKey<T>(key: string, initial: T): T {
@@ -50,13 +55,18 @@ const DEFAULT_SETTINGS = { target: 100 };
 const DEFAULT_USAGE = { date: "", count: 0 };
 const DEFAULT_LAST = { provider: "", model: "" };
 
+const SYNCED_KEYS = new Set(["cc.offer", "cc.prospects", "cc.settings", "cc.deleted"]);
+
 export const K = {
   offer: "cc.offer",
   prospects: "cc.prospects",
   settings: "cc.settings",
   usage: "cc.usage",
   last: "cc.lastProvider",
+  deleted: "cc.deleted",
 } as const;
+
+const EMPTY_IDS: string[] = [];
 
 // ---- offer ----
 export const useOffer = () => useKey<OfferProfile>(K.offer, DEFAULT_OFFER);
@@ -86,6 +96,7 @@ export function updateProspect(id: string, fn: (p: Prospect) => Prospect) {
   if (p) upsertProspect(fn(p));
 }
 export function deleteProspect(id: string) {
+  writeKey(K.deleted, [...read<string[]>(K.deleted, EMPTY_IDS), id].slice(-2000));
   setProspects(getProspects().filter((p) => p.id !== id));
 }
 
@@ -152,4 +163,29 @@ export async function postJson<T>(url: string, body: unknown): Promise<T> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((data as { error?: string }).error ?? `Request failed (${res.status})`);
   return data as T;
+}
+
+// ---- server sync helpers (used by lib/sync.ts) ----
+export function readLocalDoc(): SyncDoc {
+  return {
+    v: 1,
+    saved_at: new Date().toISOString(),
+    offer: { ...emptyOffer(), ...read(K.offer, DEFAULT_OFFER) },
+    prospects: getProspects(),
+    settings: read(K.settings, DEFAULT_SETTINGS),
+    deleted_ids: read<string[]>(K.deleted, EMPTY_IDS),
+  };
+}
+
+/** Replace local data with a server/merged document without marking it as a local edit. */
+export function applyRemote(doc: SyncDoc) {
+  applyingRemote = true;
+  try {
+    writeKey(K.offer, { ...emptyOffer(), ...doc.offer });
+    writeKey(K.prospects, doc.prospects);
+    writeKey(K.settings, doc.settings);
+    writeKey(K.deleted, doc.deleted_ids);
+  } finally {
+    applyingRemote = false;
+  }
 }

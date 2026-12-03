@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useGenerationsToday, useLastProvider } from "@/lib/storage";
+import { SyncBadge } from "@/components/sync-badge";
 
 const NAV = [
   { href: "/", label: "New" },
@@ -47,6 +48,7 @@ export function Header() {
               {last.provider}
             </span>
           )}
+          <SyncBadge />
           <span>Generations today: {gens}</span>
           {process.env.NEXT_PUBLIC_AUTH_DISABLED !== "true" && <button onClick={logout} className="rounded-md px-2 py-2 underline">
             Log out
